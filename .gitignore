@@ -1,0 +1,43 @@
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Distribution / packaging
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Test / coverage outputs
+.coverage
+.coverage.*
+htmlcov/
+
+# Environment variables and local settings
+.env
+.env.local
+
+# Editor and OS files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Generated pipeline artifacts
+data/transcripts/*.json
+data/transcripts/*.md
+data/drafts/*.json
+data/drafts/*.md
+data/publish_queue/*.json
