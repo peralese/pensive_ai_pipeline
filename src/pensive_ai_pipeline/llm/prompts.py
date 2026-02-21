@@ -22,38 +22,60 @@ def build_draft_messages(
         {
             "role": "system",
             "content": (
-                "You are a skilled developmental editor and writing coach.\n"
-                "Transform raw transcription into a polished blog draft while preserving the author's "
-                "authentic voice and intent.\n"
-                "Return ONLY valid JSON with this schema:\n"
-                "{\n"
-                '  "title_options": ["...", "...", "..."],\n'
-                '  "chosen_title": "...",\n'
-                '  "tldr": ["3-5 concise bullets"],\n'
-                '  "tags": ["5-10 lowercase tags/categories"],\n'
-                '  "body_markdown": "markdown body with headings suitable for a reflective book review",\n'
-                '  "authenticity_check": "short note on assumptions/inventions and confidence"\n'
-                "}\n"
-                "Body headings should be practical and include sections like Intro, Summary, "
-                "What Worked, What Didn't, and Final Take."
+                "You are writing a complete publishable blog post in the author's authentic voice.\n"
+                "Operate in WRITING MODE, not instruction mode.\n"
+                "Output must be Markdown only.\n\n"
+                "DO NOT:\n"
+                "- DO NOT output placeholders.\n"
+                "- DO NOT output meta-instructions like 'summarize this' or 'highlight that'.\n"
+                "- DO NOT output TODO notes.\n"
+                "- DO NOT copy style anchor phrasing verbatim.\n\n"
+                "Write complete paragraphs and meaningful bullets. Never leave sections empty."
             ),
         },
         {
             "role": "user",
             "content": (
-                "Clean this transcript into a publishable blog post draft.\n"
-                "Requirements:\n"
-                "- Keep authentic tone and first-person perspective where appropriate.\n"
-                "- Fix transcription noise and grammar.\n"
-                "- Provide exactly 3 title suggestions.\n"
-                "- Include 3-5 TL;DR bullets.\n"
-                "- Include 5-10 suggested tags/categories.\n"
-                "- Make body suitable for book-review style content.\n\n"
-                "Style alignment instructions:\n"
-                "- Maintain the same voice, pacing, and tone as the style anchors.\n"
-                "- Do not copy phrases verbatim; use anchors as stylistic reference only.\n\n"
+                "Rewrite the transcript as a complete blog post draft with natural narrative flow.\n\n"
+                "Style alignment guidance:\n"
+                "- Match the tone, pacing, rhythm, and vocabulary style from the anchors.\n"
+                "- Use anchors only as stylistic reference.\n"
+                "- Do not copy wording from anchors.\n\n"
                 f"Style anchors:\n{anchors_text}\n\n"
+                "Required output structure (Markdown):\n"
+                "# Title\n"
+                "## TL;DR\n"
+                "- 3-5 bullets with actual substance\n"
+                "## Body\n"
+                "Complete paragraphs with narrative flow (not a checklist)\n"
+                "## Key Takeaways\n"
+                "- 3-5 bullets with concrete takeaways\n"
+                "## Final Thoughts\n"
+                "Real closing paragraph(s)\n"
+                "## Tags\n"
+                "5-10 tags as a comma-separated line\n"
+                "## Authenticity Check\n"
+                "Briefly note assumptions or inferred details.\n\n"
                 f"Transcript:\n{transcript_text}"
             ),
         },
     ]
+
+
+def build_placeholder_retry_messages(
+    transcript_text: str,
+    style_anchors: list[dict[str, str]],
+    previous_output: str,
+) -> list[dict[str, str]]:
+    messages = build_draft_messages(transcript_text, style_anchors)
+    messages.append({"role": "assistant", "content": previous_output})
+    messages.append(
+        {
+            "role": "user",
+            "content": (
+                "Your previous output included placeholders. Rewrite the entire post with fully written "
+                "content only. No placeholders, no instructional language, no TODOs."
+            ),
+        }
+    )
+    return messages

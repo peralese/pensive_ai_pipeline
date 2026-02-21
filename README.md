@@ -145,3 +145,5 @@ Whisper transcription uses the OpenAI API and incurs usage charges on your OpenA
   - Use posts similar to your current topic and tone.
 - Prompt too large:
   - Reduce `CORPUS_EXCERPT_CHARS` or `CORPUS_MAX_DOCS`.
+- If you see placeholder text:
+  - The system retries once automatically with a stricter rewrite prompt.

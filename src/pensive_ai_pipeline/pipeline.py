@@ -2,16 +2,17 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import uuid
 from pathlib import Path
 
 from pensive_ai_pipeline.config import Settings, validate_for_drafting, validate_for_transcription
 from pensive_ai_pipeline.llm.ollama_client import OllamaClient
-from pensive_ai_pipeline.llm.prompts import build_draft_messages
+from pensive_ai_pipeline.llm.prompts import build_draft_messages, build_placeholder_retry_messages
 from pensive_ai_pipeline.publishing.publish_stub import create_publish_artifact
 from pensive_ai_pipeline.transcription.whisper_api import WhisperAPIClient
 from pensive_ai_pipeline.utils.files import read_json, read_text, write_json, write_text
-from pensive_ai_pipeline.utils.text import derive_title, iso_utc_now, slugify
+from pensive_ai_pipeline.utils.text import contains_placeholders, derive_title, iso_utc_now, slugify
 from pensive_ai_pipeline.voice_alignment.similarity import (
     CorpusDocument,
     make_excerpt,
@@ -160,101 +161,65 @@ def _read_transcript_payload(transcript_path: Path) -> dict[str, str]:
     return {"id": slugify(transcript_path.stem), "text": text}
 
 
-def _extract_structured_draft(raw_response: str, fallback_text: str) -> dict[str, object]:
+def _extract_section(markdown: str, heading: str) -> str:
+    pattern = rf"(?is)^##\s*{re.escape(heading)}\s*$\n(.*?)(?=^##\s+|\Z)"
+    match = re.search(pattern, markdown, flags=re.MULTILINE)
+    if not match:
+        return ""
+    return match.group(1).strip()
+
+
+def _normalize_markdown_output(raw_response: str) -> str:
+    cleaned = raw_response.strip()
+    if not cleaned:
+        return ""
     try:
-        parsed = json.loads(raw_response)
+        parsed = json.loads(cleaned)
     except json.JSONDecodeError:
-        parsed = {}
+        return cleaned
 
-    title_options = parsed.get("title_options")
-    if not isinstance(title_options, list):
-        title_options = [derive_title(fallback_text), "Reflections and Notes", "Final Takeaways"]
-    title_options = [str(x).strip() for x in title_options if str(x).strip()][:3]
-    if not title_options:
-        title_options = [derive_title(fallback_text), "Reflections and Notes", "Final Takeaways"]
+    if not isinstance(parsed, dict):
+        return cleaned
+    body = str(parsed.get("body_markdown", "")).strip()
+    title = str(parsed.get("chosen_title", "")).strip() or "Untitled Draft"
+    tldr_items = parsed.get("tldr", [])
+    tags = parsed.get("tags", [])
+    auth = str(parsed.get("authenticity_check", "")).strip() or "No explicit assumptions were provided."
+    tldr = [str(item).strip() for item in tldr_items if str(item).strip()][:5] if isinstance(tldr_items, list) else []
+    tag_values = [slugify(str(tag)) for tag in tags if str(tag).strip()][:10] if isinstance(tags, list) else []
 
-    chosen_title = str(parsed.get("chosen_title", "")).strip() or title_options[0]
-    tldr = parsed.get("tldr")
-    if not isinstance(tldr, list):
-        tldr = [
-            "Concise takeaways extracted from the transcript.",
-            "Key strengths and weaknesses are highlighted.",
-            "A clear final recommendation closes the draft.",
-        ]
-    tldr = [str(x).strip() for x in tldr if str(x).strip()][:5]
-    if len(tldr) < 3:
-        tldr.extend(["Add one more key takeaway."] * (3 - len(tldr)))
-
-    tags = parsed.get("tags")
-    if not isinstance(tags, list):
-        tags = ["book-review", "notes", "reflection", "learning", "writing"]
-    tags = [slugify(str(x)) for x in tags if str(x).strip()][:10]
-    if len(tags) < 5:
-        tags.extend(["analysis", "summary", "takeaways", "recommendation", "insights"][: 5 - len(tags)])
-
-    body_markdown = str(parsed.get("body_markdown", "")).strip()
-    if not body_markdown:
-        body_markdown = (
-            "## Intro\n"
-            f"{fallback_text}\n\n"
-            "## Summary\n"
-            "Summarize the main argument and themes.\n\n"
-            "## What Worked\n"
-            "Highlight strengths and memorable moments.\n\n"
-            "## What Didn't\n"
-            "Call out tradeoffs, weak spots, or open questions.\n\n"
-            "## Final Take\n"
-            "Close with a clear recommendation and who this is for."
-        )
-
-    authenticity_check = str(parsed.get("authenticity_check", "")).strip()
-    if not authenticity_check:
-        authenticity_check = "No explicit assumptions were provided by the model."
-
-    return {
-        "title_options": title_options[:3],
-        "chosen_title": chosen_title,
-        "tldr": tldr[:5],
-        "tags": tags[:10],
-        "body_markdown": body_markdown,
-        "authenticity_check": authenticity_check,
-    }
-
-
-def _build_final_markdown(
-    chosen_title: str,
-    tldr: list[str],
-    body_markdown: str,
-    tags: list[str],
-    authenticity_check: str,
-) -> str:
-    required_sections = ["## Intro", "## Summary", "## What Worked", "## What Didn't", "## Final Take"]
-    if not all(section in body_markdown for section in required_sections):
-        body_markdown = (
-            "## Intro\n"
-            f"{body_markdown.strip()}\n\n"
-            "## Summary\n"
-            "Summarize the central points and why they matter.\n\n"
-            "## What Worked\n"
-            "Call out what was effective, insightful, or memorable.\n\n"
-            "## What Didn't\n"
-            "List limitations, weak arguments, or missed opportunities.\n\n"
-            "## Final Take\n"
-            "Conclude with a practical recommendation."
-        )
-
-    tldr_lines = "\n".join(f"- {item}" for item in tldr)
-    tag_line = ", ".join(tags)
+    tldr_block = "\n".join(f"- {line}" for line in tldr) or "- Key point one.\n- Key point two.\n- Key point three."
+    tags_line = ", ".join(tag_values) or "draft, notes, writing"
+    key_takeaways = "- Key takeaway one.\n- Key takeaway two.\n- Key takeaway three."
+    final_body = body or "This draft was generated from the transcript and should be refined before publishing."
     return (
-        f"# {chosen_title}\n\n"
+        f"# {title}\n\n"
         "## TL;DR\n"
-        f"{tldr_lines}\n\n"
-        f"{body_markdown.strip()}\n\n"
-        "## Suggested Tags/Categories\n"
-        f"{tag_line}\n\n"
+        f"{tldr_block}\n\n"
+        "## Body\n"
+        f"{final_body}\n\n"
+        "## Key Takeaways\n"
+        f"{key_takeaways}\n\n"
+        "## Final Thoughts\n"
+        "The core ideas are solid and ready for final editing.\n\n"
+        "## Tags\n"
+        f"{tags_line}\n\n"
         "## Authenticity Check\n"
-        f"{authenticity_check}\n"
+        f"{auth}\n"
     )
+
+
+def _extract_metadata_from_markdown(markdown: str) -> dict[str, object]:
+    chosen_title = derive_title(markdown).lstrip("# ").strip() or "Untitled Draft"
+    tags_section = _extract_section(markdown, "Tags")
+    tags = [slugify(part) for part in re.split(r"[,\n]", tags_section) if part.strip()]
+    tags = tags[:10] if tags else ["draft", "notes", "writing", "reflection", "blog"]
+    title_options = [chosen_title, f"{chosen_title} (Alt 1)", f"{chosen_title} (Alt 2)"]
+    return {
+        "chosen_title": chosen_title,
+        "title_options": title_options,
+        "tags": tags,
+    }
 
 
 def generate_draft(transcript_path: Path, settings: Settings) -> Path:
@@ -276,14 +241,23 @@ def generate_draft(transcript_path: Path, settings: Settings) -> Path:
     )
     messages = build_draft_messages(transcript_text, style_anchors=style_anchors)
     raw_response = client.chat(messages)
-    structured = _extract_structured_draft(raw_response, transcript_text)
-    markdown = _build_final_markdown(
-        chosen_title=structured["chosen_title"],  # type: ignore[arg-type]
-        tldr=structured["tldr"],  # type: ignore[arg-type]
-        body_markdown=structured["body_markdown"],  # type: ignore[arg-type]
-        tags=structured["tags"],  # type: ignore[arg-type]
-        authenticity_check=structured["authenticity_check"],  # type: ignore[arg-type]
-    )
+    markdown = _normalize_markdown_output(raw_response)
+
+    if contains_placeholders(markdown):
+        logger.warning("Placeholder-like text detected in draft. Retrying once with stricter prompt.")
+        retry_messages = build_placeholder_retry_messages(
+            transcript_text=transcript_text,
+            style_anchors=style_anchors,
+            previous_output=markdown,
+        )
+        retry_response = client.chat(retry_messages)
+        markdown = _normalize_markdown_output(retry_response)
+        if contains_placeholders(markdown):
+            logger.warning(
+                "Draft still contains placeholder-like text after retry. Saving output for manual review."
+            )
+
+    extracted = _extract_metadata_from_markdown(markdown)
 
     draft_id = str(uuid.uuid4())
     created_at = iso_utc_now()
@@ -296,9 +270,9 @@ def generate_draft(transcript_path: Path, settings: Settings) -> Path:
             "transcript_id": transcript_id,
             "created_at": created_at,
             "ollama_model": settings.ollama_model,
-            "title_options": structured["title_options"],
-            "chosen_title": structured["chosen_title"],
-            "tags": structured["tags"],
+            "title_options": extracted["title_options"],
+            "chosen_title": extracted["chosen_title"],
+            "tags": extracted["tags"],
             "markdown_path": str(draft_md_path),
             "style_anchors": [anchor["filename"] for anchor in style_anchors],
             "similarity_scores": similarity_scores,
