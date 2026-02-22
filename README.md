@@ -1,149 +1,207 @@
-# Pensive AI Pipeline (MVP+)
+# Pensive AI Pipeline (Voice-Aligned Drafting System)
 
-CLI-first pipeline:
+## Overview
 
-`audio -> Whisper transcription -> style-anchor selection -> Ollama draft -> approval -> publish queue artifact`
+Pensive AI Pipeline is a personal AI writing assistant that transforms spoken thoughts into structured, voice-aligned blog drafts.
 
-## Requirements
+The system combines speech-to-text transcription, style matching from prior writing, and prompt-engineered generation to produce drafts that reflect the author’s authentic voice—not generic AI output.
 
-- Python 3.11+
-- OpenAI API key (`OPENAI_API_KEY`) for Whisper transcription
-- Ollama running locally
+---
 
-## Setup
+## System Capabilities
 
-```bash
+- Speech-to-text transcription using OpenAI Whisper
+- Style alignment using prior blog posts (corpus)
+- Prompt-engineered draft generation via Ollama (local LLM)
+- Voice shaping to match personal writing style
+- Anti-generic language enforcement
+- Reflective and analytical writing structure
+- Humanization layer to reduce overly polished AI tone
+- Configurable tone control (`VOICE_TONE`)
+- Generic phrase detection and logging for continuous improvement
+
+---
+
+## Workflow
+
+1. Record audio (e.g., book review)
+2. Transcribe audio using Whisper API
+3. Compare transcript to prior posts (corpus)
+4. Select top style anchors
+5. Generate draft using Ollama
+6. Review and edit
+7. Publish
+
+---
+
+## Project Structure
+
+```
+data/
+  raw_audio/        # Input audio files
+  transcripts/      # Transcribed text (JSON/TXT)
+  corpus_posts/     # Prior blog posts for style matching
+  drafts/           # Generated markdown drafts
+  publish_queue/    # Approved drafts (future use)
+
+src/
+  pensive_ai_pipeline/
+    cli.py
+    pipeline.py
+    config.py
+    llm/
+      prompts.py
+    utils/
+      text.py
+
+tests/
+```
+
+---
+
+## Installation
+
+### 1. Clone repo
+
+```
+git clone <repo>
+cd pensive_ai_pipeline
+```
+
+### 2. Create virtual environment
+
+```
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env
 ```
 
-Configure `.env`:
+### 3. Configure environment
 
-- `OPENAI_API_KEY` (required for transcription)
-- `OPENAI_WHISPER_MODEL` (default `whisper-1`)
-- `OLLAMA_BASE_URL` (default `http://localhost:11434`)
-- `OLLAMA_MODEL` (default `llama3.1:8b`)
-- `LOG_LEVEL` (default `INFO`)
-- `CORPUS_DIR` (default `data/corpus_posts`)
-- `CORPUS_TOP_K` (default `3`)
-- `CORPUS_MAX_DOCS` (default `50`)
-- `CORPUS_EXCERPT_CHARS` (default `1000`)
+Create `.env`:
 
-## Voice Alignment Corpus
-
-Place 5-30 prior blog posts in `data/corpus_posts/` as `.md` or `.txt`.
-
-- Use meaningful filenames (`YYYY-MM-DD-title.md` is recommended).
-- Keep personal voice examples representative of your current writing style.
-- Do not put secrets in corpus files.
-
-The pipeline uses TF-IDF + cosine similarity to pick the top 3 relevant posts and passes excerpts to Ollama as style anchors.
-
-## Ollama Quick Start
-
-```bash
-ollama serve
-ollama list
+```
+OPENAI_API_KEY=your_key
+OLLAMA_BASE_URL=http://localhost:11434
+OLLAMA_MODEL=llama3.1:8b
+VOICE_TONE=balanced
 ```
 
-If the model is missing, pull one:
+---
 
-```bash
-ollama pull llama3.1:8b
+## Usage
+
+Run pipeline:
+
+```
+PYTHONPATH=src python -m pensive_ai_pipeline.cli run --audio data/raw_audio/sample.m4a
 ```
 
-## CLI Commands
+Output:
+- Transcript → `data/transcripts/`
+- Draft → `data/drafts/`
 
-Show help:
+---
 
-```bash
-PYTHONPATH=src python -m pensive_ai_pipeline.cli --help
+## Voice Alignment
+
+The system uses prior blog posts stored in `data/corpus_posts/` to guide tone and style.
+
+Current method:
+- TF-IDF + cosine similarity
+
+Selected posts are used as **style anchors** to influence:
+- Tone
+- Structure
+- Writing rhythm
+
+---
+
+## Voice Tone Configuration
+
+```
+VOICE_TONE = strict | balanced | loose
 ```
 
-Check corpus:
+- strict → formal, structured
+- balanced → default; reflective + polished
+- loose → more conversational, slightly informal
 
-```bash
-PYTHONPATH=src python -m pensive_ai_pipeline.cli corpus-check
+---
+
+## Generic Phrase Detection
+
+The pipeline detects common generic phrases:
+
+- well-written
+- highly recommend
+- engaging and immersive
+
+When detected, a warning is logged:
+
+```
+WARNING | Generic review phrases detected...
 ```
 
-Transcribe:
+This helps improve output quality over time.
 
-```bash
-PYTHONPATH=src python -m pensive_ai_pipeline.cli transcribe --audio data/raw_audio/sample.wav
-```
+---
 
-Draft from transcript JSON or txt:
+## Output Format
 
-```bash
-PYTHONPATH=src python -m pensive_ai_pipeline.cli draft --transcript data/transcripts/sample_<uuid>.json
-```
+Each draft includes:
 
-Run end-to-end (transcribe + draft):
+- Title
+- TL;DR
+- Body
+- Key Takeaways
+- Final Thoughts
+- Tags
+- Authenticity Check
 
-```bash
-PYTHONPATH=src python -m pensive_ai_pipeline.cli run --audio data/raw_audio/sample.wav
-```
+---
 
-Approve/reject a draft:
+## Status
 
-```bash
-PYTHONPATH=src python -m pensive_ai_pipeline.cli approve --draft data/drafts/draft_<transcript_id>_<draft_id>.md
-```
+Production-ready for draft generation with manual review.
 
-Optional non-interactive approval:
+Typical flow:
 
-```bash
-PYTHONPATH=src python -m pensive_ai_pipeline.cli approve --draft data/drafts/draft_<transcript_id>_<draft_id>.md --yes
-```
+1. Record
+2. Run pipeline
+3. Light edit
+4. Publish
 
-## Example Output Files
+---
 
-- Transcript JSON: `data/transcripts/sample_4f4d5d76-....json`
-- Transcript text: `data/transcripts/sample_4f4d5d76-....txt`
-- Draft markdown: `data/drafts/draft_<transcript_id>_<draft_id>.md`
-- Draft metadata: `data/drafts/draft_<transcript_id>_<draft_id>.json`
-- Publish artifact: `data/publish_queue/<draft_id>_<title>_approved.json`
+## Roadmap
 
-## Sample End-to-End Run
+### Step B — Embeddings
+- Replace TF-IDF with semantic similarity
 
-```bash
-PYTHONPATH=src python -m pensive_ai_pipeline.cli run --audio data/raw_audio/book_review.m4a
-PYTHONPATH=src python -m pensive_ai_pipeline.cli approve --draft data/drafts/draft_<transcript_id>_<draft_id>.md
-```
+### Step C — Publishing
+- Blogger / API integration
 
-Sample logs from `run`:
+### Step D — Multi-output
+- LinkedIn summaries
+- Short-form content
 
-```text
-INFO | pensive_ai_pipeline.pipeline | Selected style anchors: 2024-09-10-book-a.md, 2024-10-05-book-b.md, 2023-12-11-review-notes.md
-INFO | pensive_ai_pipeline.pipeline | Draft markdown saved to data/drafts/draft_<transcript_id>_<draft_id>.md
-```
+---
 
-## Optional `make run`
+## What This Project Is
 
-You can add a convenience target:
+A personal writing system designed to:
+- Capture ideas via voice
+- Preserve writing style
+- Accelerate blog creation
 
-```make
-run:
-	PYTHONPATH=src python -m pensive_ai_pipeline.cli run --audio data/raw_audio/sample.wav
-```
+Ideal for:
+- Book reviews
+- Reflection
+- Knowledge capture
 
-`make` is optional.
+## 👨‍💻 Author
 
-## Cost Note
-
-Whisper transcription uses the OpenAI API and incurs usage charges on your OpenAI account.
-
-## Troubleshooting
-
-- Anchors not found:
-  - Run `corpus-check` and confirm files exist under `data/corpus_posts/`.
-  - Ensure files are `.md` or `.txt`.
-- Low similarity / weak voice matching:
-  - Add more relevant prior posts (target at least 5).
-  - Use posts similar to your current topic and tone.
-- Prompt too large:
-  - Reduce `CORPUS_EXCERPT_CHARS` or `CORPUS_MAX_DOCS`.
-- If you see placeholder text:
-  - The system retries once automatically with a stricter rewrite prompt.
+Erick Perales  
+Cloud Migration Architect · AI Automation Advocate  
+https://github.com/peralese

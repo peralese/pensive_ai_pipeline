@@ -31,6 +31,8 @@ class Settings:
     corpus_top_k: int
     corpus_max_docs: int
     corpus_excerpt_chars: int
+    draft_style: str
+    voice_tone: str
 
 
 @lru_cache(maxsize=1)
@@ -47,6 +49,8 @@ def load_settings() -> Settings:
         corpus_top_k=int(os.getenv("CORPUS_TOP_K", "3")),
         corpus_max_docs=int(os.getenv("CORPUS_MAX_DOCS", "50")),
         corpus_excerpt_chars=int(os.getenv("CORPUS_EXCERPT_CHARS", "1000")),
+        draft_style=os.getenv("DRAFT_STYLE", "book_review"),
+        voice_tone=os.getenv("VOICE_TONE", "balanced"),
     )
 
 
@@ -69,3 +73,7 @@ def validate_for_drafting(settings: Settings) -> None:
         raise ConfigError("CORPUS_MAX_DOCS must be >= 1.")
     if settings.corpus_excerpt_chars < 200:
         raise ConfigError("CORPUS_EXCERPT_CHARS must be >= 200.")
+    if settings.draft_style != "book_review":
+        raise ConfigError("DRAFT_STYLE must be 'book_review' for now.")
+    if settings.voice_tone not in {"strict", "balanced", "loose"}:
+        raise ConfigError("VOICE_TONE must be one of: strict, balanced, loose.")

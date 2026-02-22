@@ -10,6 +10,8 @@ def test_load_settings_defaults(monkeypatch) -> None:
     monkeypatch.delenv("CORPUS_TOP_K", raising=False)
     monkeypatch.delenv("CORPUS_MAX_DOCS", raising=False)
     monkeypatch.delenv("CORPUS_EXCERPT_CHARS", raising=False)
+    monkeypatch.delenv("DRAFT_STYLE", raising=False)
+    monkeypatch.delenv("VOICE_TONE", raising=False)
 
     settings = load_settings()
     assert settings.openai_whisper_model == "whisper-1"
@@ -19,3 +21,5 @@ def test_load_settings_defaults(monkeypatch) -> None:
     assert settings.corpus_top_k == 3
     assert settings.corpus_max_docs == 50
     assert settings.corpus_excerpt_chars == 1000
+    assert settings.draft_style == "book_review"
+    assert settings.voice_tone == "balanced"

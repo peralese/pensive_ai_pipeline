@@ -25,6 +25,8 @@ htmlcov/
 # Environment variables and local settings
 .env
 .env.local
+.envrc
+.python-version
 
 # Editor and OS files
 .idea/
@@ -38,6 +40,11 @@ Thumbs.db
 # Generated pipeline artifacts
 data/transcripts/*.json
 data/transcripts/*.md
+data/transcripts/*.txt
 data/drafts/*.json
 data/drafts/*.md
 data/publish_queue/*.json
+data/raw_audio/*
+!data/raw_audio/.keep
+data/corpus_posts/*
+!data/corpus_posts/.keep

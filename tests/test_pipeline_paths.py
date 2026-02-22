@@ -16,6 +16,8 @@ def _settings(base: Path) -> Settings:
         corpus_top_k=3,
         corpus_max_docs=50,
         corpus_excerpt_chars=1000,
+        draft_style="book_review",
+        voice_tone="balanced",
     )
 
 

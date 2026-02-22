@@ -8,11 +8,22 @@ from pathlib import Path
 
 from pensive_ai_pipeline.config import Settings, validate_for_drafting, validate_for_transcription
 from pensive_ai_pipeline.llm.ollama_client import OllamaClient
-from pensive_ai_pipeline.llm.prompts import build_draft_messages, build_placeholder_retry_messages
+from pensive_ai_pipeline.llm.prompts import (
+    build_draft_messages,
+    build_placeholder_retry_messages,
+    build_section_repair_messages,
+)
 from pensive_ai_pipeline.publishing.publish_stub import create_publish_artifact
 from pensive_ai_pipeline.transcription.whisper_api import WhisperAPIClient
 from pensive_ai_pipeline.utils.files import read_json, read_text, write_json, write_text
-from pensive_ai_pipeline.utils.text import contains_placeholders, derive_title, iso_utc_now, slugify
+from pensive_ai_pipeline.utils.text import (
+    contains_placeholders,
+    detect_generic_phrases,
+    derive_title,
+    ensure_required_sections,
+    iso_utc_now,
+    slugify,
+)
 from pensive_ai_pipeline.voice_alignment.similarity import (
     CorpusDocument,
     make_excerpt,
@@ -184,7 +195,7 @@ def _normalize_markdown_output(raw_response: str) -> str:
     title = str(parsed.get("chosen_title", "")).strip() or "Untitled Draft"
     tldr_items = parsed.get("tldr", [])
     tags = parsed.get("tags", [])
-    auth = str(parsed.get("authenticity_check", "")).strip() or "No explicit assumptions were provided."
+    auth = str(parsed.get("authenticity_check", "")).strip() or "No assumptions made."
     tldr = [str(item).strip() for item in tldr_items if str(item).strip()][:5] if isinstance(tldr_items, list) else []
     tag_values = [slugify(str(tag)) for tag in tags if str(tag).strip()][:10] if isinstance(tags, list) else []
 
@@ -201,7 +212,7 @@ def _normalize_markdown_output(raw_response: str) -> str:
         "## Key Takeaways\n"
         f"{key_takeaways}\n\n"
         "## Final Thoughts\n"
-        "The core ideas are solid and ready for final editing.\n\n"
+        "The review lands with a clear recommendation grounded in the transcript details.\n\n"
         "## Tags\n"
         f"{tags_line}\n\n"
         "## Authenticity Check\n"
@@ -239,7 +250,12 @@ def generate_draft(transcript_path: Path, settings: Settings) -> Path:
         base_url=settings.ollama_base_url,
         model=settings.ollama_model,
     )
-    messages = build_draft_messages(transcript_text, style_anchors=style_anchors)
+    messages = build_draft_messages(
+        transcript_text,
+        style_anchors=style_anchors,
+        draft_style=settings.draft_style,
+        voice_tone=settings.voice_tone,
+    )
     raw_response = client.chat(messages)
     markdown = _normalize_markdown_output(raw_response)
 
@@ -249,6 +265,8 @@ def generate_draft(transcript_path: Path, settings: Settings) -> Path:
             transcript_text=transcript_text,
             style_anchors=style_anchors,
             previous_output=markdown,
+            draft_style=settings.draft_style,
+            voice_tone=settings.voice_tone,
         )
         retry_response = client.chat(retry_messages)
         markdown = _normalize_markdown_output(retry_response)
@@ -256,6 +274,33 @@ def generate_draft(transcript_path: Path, settings: Settings) -> Path:
             logger.warning(
                 "Draft still contains placeholder-like text after retry. Saving output for manual review."
             )
+
+    markdown, section_warnings = ensure_required_sections(markdown)
+    if section_warnings:
+        logger.warning("Draft section validation warnings: %s", "; ".join(section_warnings))
+        repair_messages = build_section_repair_messages(
+            transcript_text=transcript_text,
+            style_anchors=style_anchors,
+            previous_output=markdown,
+            warnings=section_warnings,
+            draft_style=settings.draft_style,
+            voice_tone=settings.voice_tone,
+        )
+        repaired = client.chat(repair_messages)
+        markdown = _normalize_markdown_output(repaired)
+        markdown, final_warnings = ensure_required_sections(markdown)
+        if final_warnings:
+            logger.warning(
+                "Section repair pass completed but warnings remain: %s",
+                "; ".join(final_warnings),
+            )
+
+    generic_hits = detect_generic_phrases(markdown)
+    if generic_hits:
+        logger.warning(
+            "Generic review phrases detected: %s. Consider revising for more specificity.",
+            ", ".join(generic_hits),
+        )
 
     extracted = _extract_metadata_from_markdown(markdown)
 
