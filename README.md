@@ -137,7 +137,7 @@ Output:
 - Draft → `data/drafts/`
 - Rewrite pass versions (if enabled) → `data/drafts/draft_<...>_p0.md`, `..._p1.md`, `..._pN.md`
 
-## Manual Approval + Publish Queue (Step C)
+## Manual Approval + Publish Queue
 
 Step C adds a manual safety gate before publishing.
 
@@ -185,7 +185,7 @@ If the draft changed after approval, publish refuses unless `--force`.
 If the target file exists with different content, publish refuses unless `--overwrite`.
 WordPress (and other platforms) are intentionally deferred to later steps.
 
-### Blogger Publisher (Option 1)
+### Blogger Publisher
 
 You can publish approved queue items to Google Blogger.
 
