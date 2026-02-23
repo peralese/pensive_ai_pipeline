@@ -1,0 +1,2 @@
+"""Local embeddings vectorstore support."""
+

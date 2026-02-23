@@ -18,6 +18,18 @@ def _settings(base: Path) -> Settings:
         corpus_excerpt_chars=1000,
         draft_style="book_review",
         voice_tone="balanced",
+        embeddings_provider="openai",
+        openai_embedding_model="text-embedding-3-small",
+        vectorstore_backend="sqlite",
+        vectorstore_path=base / "vectorstore.sqlite",
+        retrieval_method="embeddings",
+        embeddings_batch_size=16,
+        embeddings_max_chars_per_doc=20000,
+        auto_reindex_corpus=True,
+        auto_reindex_mode="auto",
+        auto_reindex_max_files=500,
+        corpus_stale_check="hash",
+        retrieval_log_level="summary",
     )
 
 

@@ -1,0 +1,72 @@
+{
+  "version": "1.0",
+  "source_anchors": [
+    "Example2.txt",
+    "Example3.txt",
+    "Example4.txt"
+  ],
+  "extracted_at": "2026-02-23T01:51:38.971868+00:00",
+  "voice_rules": [
+    "Use first-person reflective perspective.",
+    "Be opinionated but fair-minded.",
+    "Use concrete references when available.",
+    "Prefer clear, concise paragraphs.",
+    "Include one balanced counterpoint.",
+    "End with practical recommendation.",
+    "Use calm analytical tone.",
+    "Avoid hype language."
+  ],
+  "avoid_rules": [
+    "Avoid generic praise without evidence.",
+    "Avoid marketing tone.",
+    "Avoid repetitive sentence openings.",
+    "Avoid placeholder phrasing.",
+    "Avoid copying anchor phrases verbatim.",
+    "Avoid overusing superlatives."
+  ],
+  "structure_patterns": [
+    "Strong opening with immediate position.",
+    "Context paragraph before evaluation.",
+    "Contrast strengths and limitations.",
+    "Quiet but clear recommendation."
+  ],
+  "tone_markers": [
+    "reflective",
+    "grounded",
+    "critical-but-fair",
+    "measured"
+  ],
+  "sentence_rhythm": {
+    "avg_sentence_len": 20.67,
+    "sentence_len_min": 9,
+    "sentence_len_max": 37,
+    "avg_paragraph_words": 248.0,
+    "heading_count": 0
+  },
+  "vocabulary_notes": [
+    "Prefer direct language over ornate phrasing.",
+    "Use moderate hedging when uncertain.",
+    "Keep intensity calibrated.",
+    "Favor specific nouns and verbs."
+  ],
+  "evidence_habits": [
+    "Support claims with a concrete example.",
+    "Use one contrast statement.",
+    "Note tradeoffs explicitly.",
+    "Tie recommendation to reader fit."
+  ],
+  "banned_generic_phrases": [
+    "engaging and immersive",
+    "well-written",
+    "well-paced",
+    "must-read",
+    "highly recommend",
+    "well-developed characters"
+  ],
+  "signature_moves": [
+    "One balanced counterpoint.",
+    "One personal reflection sentence.",
+    "One audience-fit recommendation.",
+    "One nuanced caveat before closing."
+  ]
+}

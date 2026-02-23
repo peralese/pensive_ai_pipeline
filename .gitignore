@@ -44,6 +44,10 @@ data/transcripts/*.txt
 data/drafts/*.json
 data/drafts/*.md
 data/publish_queue/*.json
+data/publish_queue/*.md
+data/published/*.md
+data/vectorstore/*.sqlite
+data/vectorstore/*.sqlite-*
 data/raw_audio/*
 !data/raw_audio/.keep
 data/corpus_posts/*
